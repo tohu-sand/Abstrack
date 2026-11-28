@@ -317,8 +317,17 @@
   }
 
   .found.current {
-    stroke: var(--accent);
+    fill: color-mix(in srgb, var(--accent-paper) 35%, transparent);
+    stroke: var(--accent-paper);
     stroke-width: 2;
+    animation: arrived 600ms;
+  }
+
+  /* A thicker frame for a moment when the match is reached, to catch the eye. */
+  @keyframes arrived {
+    from, to {
+      stroke-width: 4;
+    }
   }
 
   .hit polygon,
@@ -330,15 +339,15 @@
 
   .hit.selected polygon,
   .hit.selected rect {
-    stroke: color-mix(in srgb, var(--annotation-color, #888) 65%, #252525);
-    stroke-width: 1;
+    stroke: var(--accent-paper);
+    stroke-width: 2;
   }
 
   .hit.flashing polygon,
   .hit.flashing rect {
-    stroke: color-mix(in srgb, var(--annotation-color, #888) 65%, #252525);
-    stroke-width: 3;
-    fill: color-mix(in srgb, var(--annotation-color, #888) 12%, transparent);
+    stroke: var(--accent-paper);
+    stroke-width: 4;
+    fill: color-mix(in srgb, var(--accent-paper) 12%, transparent);
   }
 
   .label {
@@ -347,7 +356,7 @@
   }
 
   .label.selected {
-    outline: 1px solid #303030;
+    outline: 2px solid var(--accent-paper);
     outline-offset: 1px;
   }
 </style>

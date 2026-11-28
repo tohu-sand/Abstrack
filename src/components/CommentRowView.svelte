@@ -126,8 +126,13 @@
     contain-intrinsic-size: auto 38px;
   }
 
-  .row:hover, .row.selected {
+  .row:hover {
     background: var(--hover);
+  }
+
+  .row.selected {
+    background: color-mix(in srgb, var(--accent) 22%, var(--bg-panel));
+    box-shadow: inset 0 0 0 1px var(--accent);
   }
 
   .row.selected .number {

@@ -22,6 +22,8 @@
   --line: #38393b;
   --hover: rgb(255 255 255 / 6%);
   --accent: #83abda;
+  /* The same hue dark enough to stand out on the white page and its highlights. */
+  --accent-paper: #2b6ab4;
   --error: #f2877f;
 }
 

@@ -146,7 +146,7 @@
     bottom: 0;
     left: 5px;
     width: 2px;
-    background: var(--accent);
+    background: var(--accent-paper);
   }
 
   .handle::after {
@@ -156,7 +156,7 @@
     width: 8px;
     height: 8px;
     border-radius: 1px;
-    background: var(--accent);
+    background: var(--accent-paper);
   }
 
   .start::after {
