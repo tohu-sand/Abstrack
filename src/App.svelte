@@ -21,6 +21,7 @@
   import AuthorSettings from "./components/AuthorSettings.svelte";
   import CommentColors from "./components/CommentColors.svelte";
   import CommentList from "./components/CommentList.svelte";
+  import ConnectorLine from "./components/ConnectorLine.svelte";
   import OutlinePanel from "./components/OutlinePanel.svelte";
   import Paper from "./components/Paper.svelte";
   import SearchBar from "./components/SearchBar.svelte";
@@ -391,6 +392,11 @@
           onCommit={(field, text) => commenting.commit(field, text)}
           onCancel={(field) => commenting.cancel(field)}
         />
+        <ConnectorLine
+          commentKey={selectedKey}
+          comment={(key) => paper?.commentPlace(key) ?? null}
+          row={(key) => commentList?.rowPoint(key) ?? null}
+        />
       {/if}
     </div>
     {#if panel === "outline"}
@@ -433,6 +439,7 @@
   }
 
   .main {
+    position: relative;
     display: grid;
     min-height: 0;
   }

@@ -3,8 +3,8 @@
   import type { CommentRow, DocumentInfo, SearchHit } from "../lib/backend";
   import type { Searching } from "../lib/searching.svelte";
   import { prefetchPages, setVisiblePages } from "../lib/backend";
-  import { bitmapSize, pageToUser, rectToBox } from "../lib/coords";
-  import { clampZoom, layoutPages, pageAt, PAPER_PADDING } from "../lib/layout";
+  import { bitmapSize, pageToUser, quadsToBox, rectToBox, type Box } from "../lib/coords";
+  import { clampZoom, layoutPages, pageAt, PAPER_PADDING, type PageSlot } from "../lib/layout";
   import { SelectionDriver, type Area, type CommentKind, type PagePoint, type Selection } from "../lib/selection";
   import type { CommentRequest } from "../lib/backend";
   import PageView from "./PageView.svelte";
@@ -252,6 +252,31 @@
     let left = scroller.scrollLeft;
     if (boxLeft < left || boxLeft + box.width > left + viewport.width) left = boxLeft - viewport.width / 4;
     scrollTo(Math.max(0, top), Math.max(0, left));
+  }
+
+  /**
+   * Where a comment is in the window, for a line drawn to it from outside:
+   * its bounds, the pages mounted around it and the part of the page area
+   * that shows the document, all in window coordinates.
+   */
+  export function commentPlace(key: string): { comment: Box; pages: Box[]; view: Box } | null {
+    const row = rows.find((r) => r.key === key);
+    const slot = row && layout.slots[row.page];
+    const info = row && doc.pages[row.page];
+    if (!row || !slot || !info || !scroller || !content) return null;
+    const origin = content.getBoundingClientRect();
+    const place = (box: Box, s: PageSlot): Box => ({ ...box, left: origin.left + pageLeft(s.width) + box.left, top: origin.top + s.top + box.top });
+    // The marked text where there is some, as the frame of the selected comment is drawn.
+    const bounds = quadsToBox(info, zoom, row.quads) ?? rectToBox(info, zoom, row.rect);
+    const view = scroller.getBoundingClientRect();
+    return {
+      comment: place(bounds, slot),
+      pages: visible.flatMap((i) => {
+        const s = layout.slots[i];
+        return s ? [place({ left: 0, top: 0, width: s.width, height: s.height }, s)] : [];
+      }),
+      view: { left: view.left, top: view.top, width: scroller.clientWidth, height: scroller.clientHeight },
+    };
   }
 
   export function focus() {

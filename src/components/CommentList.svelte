@@ -74,6 +74,23 @@
     return !!listEl && listEl.contains(document.activeElement);
   }
 
+  /**
+   * The left end of a row level with its number, in window coordinates;
+   * null while the row is filtered out or scrolled out of sight.
+   */
+  export function rowPoint(key: string): { x: number; y: number } | null {
+    const row = listEl?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
+    const number = row?.querySelector(".comment-number");
+    if (!listEl || !row || !number) return null;
+    const view = listEl.getBoundingClientRect();
+    // In page order the page's heading stays over the rows scrolled under it.
+    const heading = row.closest('[role="rowgroup"]')?.querySelector(".page");
+    const top = Math.max(view.top, heading?.getBoundingClientRect().bottom ?? view.top);
+    const box = number.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    return y >= top && y <= view.top + listEl.clientHeight ? { x: row.getBoundingClientRect().left, y } : null;
+  }
+
   $effect(() => {
     const key = selectedKey;
     if (!key || !listEl) return;

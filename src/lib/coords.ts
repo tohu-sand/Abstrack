@@ -90,6 +90,17 @@ export function quadToPolygon(page: PageInfo, zoom: number, q: readonly number[]
   return corners;
 }
 
+/** The box around QuadPoints entries in page space; null when there are none. */
+export function quadsToBox(page: PageInfo, zoom: number, quads: readonly (readonly number[])[]): Box | null {
+  const corners = quads.flatMap((q) => quadToPolygon(page, zoom, q));
+  if (corners.length === 0) return null;
+  const xs = corners.map((p) => p.x);
+  const ys = corners.map((p) => p.y);
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  return { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+}
+
 /** Bitmap size that keeps the page sharp on this screen. */
 export function bitmapSize(width: number, height: number, ratio = window.devicePixelRatio || 1) {
   return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
