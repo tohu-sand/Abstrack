@@ -14,6 +14,7 @@
   import { ListPanel } from "./lib/listPanel.svelte";
   import { ListView } from "./lib/listView.svelte";
   import { menuCommands } from "./lib/menuCommands";
+  import { MenuKeys } from "./lib/menuKeys";
   import { Notices } from "./lib/notices.svelte";
   import { Searching } from "./lib/searching.svelte";
   import { Zooming } from "./lib/zooming.svelte";
@@ -140,23 +141,14 @@
       void checking.copyEditText(row);
       return true;
     },
+    written: () => commenting.written(),
     message: (text) => (message = text),
     error: report,
   });
 
+  const menuKeys = new MenuKeys({ written: () => commenting.written(), error: report });
+
   function onWindowKey(e: KeyboardEvent) {
-    if (!e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
-        && e.key.toLowerCase() === "c" && document.activeElement?.closest(".paper") && selection.length) {
-      e.preventDefault();
-      edits.copy();
-      return;
-    }
-    if (doc && !e.defaultPrevented && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "f") {
-      e.preventDefault();
-      if (e.shiftKey) void withList((l) => l.focusSearch());
-      else search.show();
-      return;
-    }
     windowKey(e, {
       selectedKey: () => selectedKey,
       remove: (key) => commenting.remove(key),
@@ -295,6 +287,7 @@
       }),
     );
     notices.loadOffers();
+    menuKeys.load();
     api
       .currentStatus()
       .then((m) => {
@@ -310,7 +303,7 @@
   });
 </script>
 
-<svelte:window onkeydown={onWindowKey} oncontextmenu={onContextMenu} />
+<svelte:window onkeydowncapture={menuKeys.keyDown} onkeydown={onWindowKey} oncontextmenu={onContextMenu} />
 
 <div class="window">
   {#if doc}

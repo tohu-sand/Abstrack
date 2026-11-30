@@ -509,6 +509,34 @@ pub fn set_comment_colors(app: AppHandle, colors: BTreeMap<String, String>) -> R
     Ok(())
 }
 
+#[derive(Serialize)]
+pub struct Shortcut {
+    id: &'static str,
+    keys: &'static str,
+}
+
+/// The keys of the menu bar's items for the window to match itself. Only on
+/// Windows: there the menu sees no key typed while the web view has the
+/// keyboard. On macOS the menu takes its keys before the web view does.
+#[tauri::command]
+pub fn menu_shortcuts() -> Vec<Shortcut> {
+    if !cfg!(windows) {
+        return Vec::new();
+    }
+    crate::menu::SHORTCUTS.iter().map(|&(id, keys)| Shortcut { id, keys }).collect()
+}
+
+/// Does what choosing the menu bar's item `id` does, if it can be chosen now.
+#[tauri::command]
+pub fn choose_menu_item(app: AppHandle, id: String) -> Result<(), String> {
+    let items = app.menu().ok_or("メニューがありません")?.items().map_err(|e| e.to_string())?;
+    let item = crate::menu::find(items, &id).map_err(|e| e.to_string())?.ok_or(format!("{id} はメニューに無い項目です"))?;
+    if crate::menu::is_enabled(&item).map_err(|e| e.to_string())? {
+        crate::on_menu(&app, &id);
+    }
+    Ok(())
+}
+
 /// One item of a right-click menu: a menu bar command and the text shown.
 #[derive(serde::Deserialize)]
 pub struct MenuEntry {

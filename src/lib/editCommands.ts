@@ -12,6 +12,8 @@ interface Host {
   selectedText: () => string;
   /** Copies what the comment list offers while it has the keyboard; whether it did. */
   copyFromList: () => boolean;
+  /** Resolves once the application has the text of the comment fields closed so far. */
+  written: () => Promise<void>;
   message: (text: string) => void;
   error: (text: string) => void;
 }
@@ -19,21 +21,22 @@ interface Host {
 const typing = (): boolean =>
   document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLInputElement;
 
-/** Ends typing in a comment's field, which keeps the text. */
-async function finishTyping(): Promise<void> {
-  if (typing()) (document.activeElement as HTMLElement).blur();
-  await tick();
-}
-
 export class EditCommands {
   constructor(private host: Host) {}
 
+  /** Ends typing in a comment's field, which keeps the text, and waits until it is written. */
+  private async finishTyping(): Promise<void> {
+    if (typing()) (document.activeElement as HTMLElement).blur();
+    await tick();
+    await this.host.written();
+  }
+
   save = (): void => {
-    void finishTyping().then(() => api.saveDocument().catch((e) => this.host.error(String(e))));
+    void this.finishTyping().then(() => api.saveDocument().catch((e) => this.host.error(String(e))));
   };
 
   saveAs = (): void => {
-    void finishTyping().then(() => api.saveDocumentAs().catch((e) => this.host.error(String(e))));
+    void this.finishTyping().then(() => api.saveDocumentAs().catch((e) => this.host.error(String(e))));
   };
 
   async undoOrRedo(redo: boolean): Promise<void> {

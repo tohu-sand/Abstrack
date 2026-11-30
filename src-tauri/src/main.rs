@@ -79,7 +79,7 @@ pub fn save_as_with_dialog(app: &AppHandle) {
     });
 }
 
-fn on_menu(app: &AppHandle, id: &str) {
+pub fn on_menu(app: &AppHandle, id: &str) {
     match id {
         menu::OPEN => unsaved::confirm(app, open_with_dialog),
         menu::CLOSE => unsaved::confirm(app, open::close_document),
@@ -228,6 +228,8 @@ fn main() {
             commands::comment_colors,
             commands::set_comment_colors,
             commands::show_context_menu,
+            commands::menu_shortcuts,
+            commands::choose_menu_item,
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|e| {

@@ -26,8 +26,15 @@ interface Host {
 
 export class Commenting {
   editing = $state<Editing | null>(null);
+  /** Writing the text of the fields closed so far. */
+  private writing: Promise<void> = Promise.resolve();
 
   constructor(private host: Host) {}
+
+  /** Resolves once the application has the text of every field closed so far. */
+  written(): Promise<void> {
+    return this.writing;
+  }
 
   async create(kind: CommentKind): Promise<void> {
     const doc = this.host.doc();
@@ -71,7 +78,13 @@ export class Commenting {
    * Keeps the text typed into the field opened for `field`: on Enter, or
    * when the field loses the focus, also because another one opens.
    */
-  async commit(field: Editing, text: string): Promise<void> {
+  commit(field: Editing, text: string): Promise<void> {
+    const write = this.write(field, text);
+    this.writing = this.writing.then(() => write);
+    return write;
+  }
+
+  private async write(field: Editing, text: string): Promise<void> {
     this.close(field);
     const doc = this.host.doc();
     if (!doc) return;

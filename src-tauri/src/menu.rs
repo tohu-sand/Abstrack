@@ -2,7 +2,7 @@
 //! something; items arrive with the features behind them. Items that act on
 //! the view are passed to the window.
 
-use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 
 pub const OPEN: &str = "file.open";
@@ -61,6 +61,70 @@ pub const WINDOW_COMMANDS: &[&str] = &[
     "go.outline",
     "help.shortcuts",
 ];
+
+/// The keys of the menu's items. On Windows the menu matches them only
+/// against keys sent to the main window, while the web view takes the
+/// keyboard in a window of its own, so the window matches them as well.
+pub const SHORTCUTS: &[(&str, &str)] = &[
+    (OPEN, "CmdOrCtrl+O"),
+    (SAVE, "CmdOrCtrl+S"),
+    (SAVE_AS, "CmdOrCtrl+Shift+S"),
+    (CLOSE, "CmdOrCtrl+W"),
+    (UNDO, "CmdOrCtrl+Z"),
+    (REDO, "CmdOrCtrl+Shift+Z"),
+    ("edit.copy", "CmdOrCtrl+C"),
+    ("edit.find", "CmdOrCtrl+F"),
+    ("edit.findNext", "F3"),
+    ("edit.findPrevious", "Shift+F3"),
+    ("view.list", "F4"),
+    ("view.fitWidth", "CmdOrCtrl+2"),
+    ("view.fitPage", "CmdOrCtrl+0"),
+    ("view.actualSize", "CmdOrCtrl+1"),
+    ("view.zoomIn", "CmdOrCtrl+Shift+Equal"),
+    ("view.zoomOut", "CmdOrCtrl+Shift+Minus"),
+    ("view.listLarger", "CmdOrCtrl+Equal"),
+    ("view.listSmaller", "CmdOrCtrl+Minus"),
+    ("view.searchList", "CmdOrCtrl+Shift+F"),
+    ("go.nextPage", "CmdOrCtrl+PageDown"),
+    ("go.previousPage", "CmdOrCtrl+PageUp"),
+    ("go.firstPage", "CmdOrCtrl+Home"),
+    ("go.lastPage", "CmdOrCtrl+End"),
+    ("go.page", "CmdOrCtrl+G"),
+    ("go.nextUnchecked", "F8"),
+    ("go.previousUnchecked", "Shift+F8"),
+    ("go.outline", "CmdOrCtrl+B"),
+    ("help.shortcuts", "F1"),
+];
+
+fn shortcut(id: &str) -> Option<&'static str> {
+    SHORTCUTS.iter().find(|(item, _)| *item == id).map(|(_, keys)| *keys)
+}
+
+/// The item `id` of `items` or of their submenus.
+pub fn find<R: Runtime>(items: Vec<MenuItemKind<R>>, id: &str) -> tauri::Result<Option<MenuItemKind<R>>> {
+    for item in items {
+        if item.id().as_ref() == id {
+            return Ok(Some(item));
+        }
+        if let Some(submenu) = item.as_submenu()
+            && let Some(found) = find(submenu.items()?, id)?
+        {
+            return Ok(Some(found));
+        }
+    }
+    Ok(None)
+}
+
+/// Whether the item can be chosen now.
+pub fn is_enabled<R: Runtime>(item: &MenuItemKind<R>) -> tauri::Result<bool> {
+    match item {
+        MenuItemKind::MenuItem(i) => i.is_enabled(),
+        MenuItemKind::Check(i) => i.is_enabled(),
+        MenuItemKind::Submenu(i) => i.is_enabled(),
+        MenuItemKind::Icon(i) => i.is_enabled(),
+        MenuItemKind::Predefined(_) => Ok(true),
+    }
+}
 
 #[derive(Clone, PartialEq)]
 pub struct MenuState {
@@ -129,7 +193,7 @@ impl<R: Runtime> Live<R> {
 }
 
 pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result<(Menu<R>, Live<R>)> {
-    let item = |id: &str, label: &str, enabled: bool, accel: Option<&str>| MenuItem::with_id(app, id, label, enabled, accel);
+    let item = |id: &str, label: &str, enabled: bool| MenuItem::with_id(app, id, label, enabled, shortcut(id));
     let doc = state.has_document;
     let editable = state.editable;
 
@@ -139,25 +203,25 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result
         recent.append(&MenuItem::with_id(app, format!("{RECENT_PREFIX}{i}"), label, true, None::<&str>)?)?;
     }
 
-    let save = item(SAVE, "上書き保存(&S)", editable && state.dirty, Some("CmdOrCtrl+S"))?;
+    let save = item(SAVE, "上書き保存(&S)", editable && state.dirty)?;
     let file = Submenu::with_items(
         app,
         "ファイル(&F)",
         true,
         &[
-            &item(OPEN, "開く(&O)...", true, Some("CmdOrCtrl+O"))?,
+            &item(OPEN, "開く(&O)...", true)?,
             &recent,
             &PredefinedMenuItem::separator(app)?,
             &save,
-            &item(SAVE_AS, "名前を付けて保存(&A)...", editable, Some("CmdOrCtrl+Shift+S"))?,
+            &item(SAVE_AS, "名前を付けて保存(&A)...", editable)?,
             &PredefinedMenuItem::separator(app)?,
-            &item(CLOSE, "閉じる(&C)", doc, Some("CmdOrCtrl+W"))?,
+            &item(CLOSE, "閉じる(&C)", doc)?,
             &PredefinedMenuItem::separator(app)?,
-            &item(QUIT, "終了(&X)", true, None)?,
+            &item(QUIT, "終了(&X)", true)?,
         ],
     )?;
-    let undo = item(UNDO, &state.undo_label(), editable && state.undo.is_some(), Some("CmdOrCtrl+Z"))?;
-    let redo = item(REDO, &state.redo_label(), editable && state.redo.is_some(), Some("CmdOrCtrl+Shift+Z"))?;
+    let undo = item(UNDO, &state.undo_label(), editable && state.undo.is_some())?;
+    let redo = item(REDO, &state.redo_label(), editable && state.redo.is_some())?;
     // Single keys are shown after a tab but not registered as accelerators:
     // the menu would take them even from a text field.
     let comment = Submenu::with_items(
@@ -165,13 +229,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result
         "コメントを入れる(&M)",
         editable,
         &[
-            &item("comment.highlight", "ハイライト(&H)\tH", editable, None)?,
-            &item("comment.replace", "置換(&R)\tR", editable, None)?,
-            &item("comment.strikeOut", "取り消し線(&D)\tD", editable, None)?,
-            &item("comment.underline", "下線(&U)\tU", editable, None)?,
-            &item("comment.insert", "挿入(&I)\tI", editable, None)?,
-            &item("comment.note", "メモ(&N)\tN", editable, None)?,
-            &item("comment.area", "長方形(&A)\tEnter", editable, None)?,
+            &item("comment.highlight", "ハイライト(&H)\tH", editable)?,
+            &item("comment.replace", "置換(&R)\tR", editable)?,
+            &item("comment.strikeOut", "取り消し線(&D)\tD", editable)?,
+            &item("comment.underline", "下線(&U)\tU", editable)?,
+            &item("comment.insert", "挿入(&I)\tI", editable)?,
+            &item("comment.note", "メモ(&N)\tN", editable)?,
+            &item("comment.area", "長方形(&A)\tEnter", editable)?,
         ],
     )?;
     let edit = Submenu::with_items(
@@ -182,26 +246,26 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result
             &undo,
             &redo,
             &PredefinedMenuItem::separator(app)?,
-            &item("edit.copy", "コピー(&C)", true, Some("CmdOrCtrl+C"))?,
+            &item("edit.copy", "コピー(&C)", true)?,
             &PredefinedMenuItem::separator(app)?,
             &comment,
-            &item("comment.edit", "コメントを編集(&E)\tEnter", editable, None)?,
-            &item("comment.reply", "返信(&Y)", editable, None)?,
-            &item("comment.delete", "コメントを削除(&L)\tDelete", editable, None)?,
-            &item("comment.check", "チェックを付ける・外す(&K)\tSpace", editable, None)?,
+            &item("comment.edit", "コメントを編集(&E)\tEnter", editable)?,
+            &item("comment.reply", "返信(&Y)", editable)?,
+            &item("comment.delete", "コメントを削除(&L)\tDelete", editable)?,
+            &item("comment.check", "チェックを付ける・外す(&K)\tSpace", editable)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("comment.copyEditText", "置換後の文字列をコピー(&T)", doc, None)?,
-            &item("comment.copyUnchecked", "未対応の一覧をコピー(&O)", doc, None)?,
+            &item("comment.copyEditText", "置換後の文字列をコピー(&T)", doc)?,
+            &item("comment.copyUnchecked", "未対応の一覧をコピー(&O)", doc)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("edit.find", "検索(&F)...", doc, Some("CmdOrCtrl+F"))?,
-            &item("edit.findNext", "次を検索(&N)", doc, Some("F3"))?,
-            &item("edit.findPrevious", "前を検索(&P)", doc, Some("Shift+F3"))?,
+            &item("edit.find", "検索(&F)...", doc)?,
+            &item("edit.findNext", "次を検索(&N)", doc)?,
+            &item("edit.findPrevious", "前を検索(&P)", doc)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("edit.author", "コメントの作成者名(&A)...", true, None)?,
-            &item("edit.colors", "コメントの色(&I)...", true, None)?,
+            &item("edit.author", "コメントの作成者名(&A)...", true)?,
+            &item("edit.colors", "コメントの色(&I)...", true)?,
         ],
     )?;
-    let list = CheckMenuItem::with_id(app, "view.list", "コメント一覧(&L)", true, state.list_visible, Some("F4"))?;
+    let list = CheckMenuItem::with_id(app, "view.list", "コメント一覧(&L)", true, state.list_visible, shortcut("view.list"))?;
     let view = Submenu::with_items(
         app,
         "表示(&V)",
@@ -209,17 +273,17 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result
         &[
             &list,
             &PredefinedMenuItem::separator(app)?,
-            &item("view.fitWidth", "幅に合わせる(&W)", doc, Some("CmdOrCtrl+2"))?,
-            &item("view.fitPage", "ページ全体(&P)", doc, Some("CmdOrCtrl+0"))?,
-            &item("view.actualSize", "実際のサイズ(&A)", doc, Some("CmdOrCtrl+1"))?,
-            &item("view.zoomIn", "拡大(&I)", doc, Some("CmdOrCtrl+Shift+Equal"))?,
-            &item("view.zoomOut", "縮小(&O)", doc, Some("CmdOrCtrl+Shift+Minus"))?,
+            &item("view.fitWidth", "幅に合わせる(&W)", doc)?,
+            &item("view.fitPage", "ページ全体(&P)", doc)?,
+            &item("view.actualSize", "実際のサイズ(&A)", doc)?,
+            &item("view.zoomIn", "拡大(&I)", doc)?,
+            &item("view.zoomOut", "縮小(&O)", doc)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("view.listLarger", "一覧の文字を大きく(&G)", true, Some("CmdOrCtrl+Equal"))?,
-            &item("view.listSmaller", "一覧の文字を小さく(&S)", true, Some("CmdOrCtrl+Minus"))?,
+            &item("view.listLarger", "一覧の文字を大きく(&G)", true)?,
+            &item("view.listSmaller", "一覧の文字を小さく(&S)", true)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("view.searchList", "コメントを検索(&F)...", doc, Some("CmdOrCtrl+Shift+F"))?,
-            &item("view.filterList", "コメントを絞り込む(&R)...", doc, None)?,
+            &item("view.searchList", "コメントを検索(&F)...", doc)?,
+            &item("view.filterList", "コメントを絞り込む(&R)...", doc)?,
         ],
     )?;
     let go = Submenu::with_items(
@@ -227,16 +291,16 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result
         "移動(&G)",
         true,
         &[
-            &item("go.nextPage", "次のページ(&N)", doc, Some("CmdOrCtrl+PageDown"))?,
-            &item("go.previousPage", "前のページ(&P)", doc, Some("CmdOrCtrl+PageUp"))?,
-            &item("go.firstPage", "最初のページ(&F)", doc, Some("CmdOrCtrl+Home"))?,
-            &item("go.lastPage", "最後のページ(&L)", doc, Some("CmdOrCtrl+End"))?,
-            &item("go.page", "ページを指定(&G)...", doc, Some("CmdOrCtrl+G"))?,
+            &item("go.nextPage", "次のページ(&N)", doc)?,
+            &item("go.previousPage", "前のページ(&P)", doc)?,
+            &item("go.firstPage", "最初のページ(&F)", doc)?,
+            &item("go.lastPage", "最後のページ(&L)", doc)?,
+            &item("go.page", "ページを指定(&G)...", doc)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("go.nextUnchecked", "次の未対応へ(&U)", doc, Some("F8"))?,
-            &item("go.previousUnchecked", "前の未対応へ(&D)", doc, Some("Shift+F8"))?,
+            &item("go.nextUnchecked", "次の未対応へ(&U)", doc)?,
+            &item("go.previousUnchecked", "前の未対応へ(&D)", doc)?,
             &PredefinedMenuItem::separator(app)?,
-            &item("go.outline", "しおり(&B)...", doc, Some("CmdOrCtrl+B"))?,
+            &item("go.outline", "しおり(&B)...", doc)?,
         ],
     )?;
     let about = AboutMetadata {
@@ -249,7 +313,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>, state: &MenuState) -> tauri::Result
         "ヘルプ(&H)",
         true,
         &[
-            &item("help.shortcuts", "ショートカット一覧(&K)", true, Some("F1"))?,
+            &item("help.shortcuts", "ショートカット一覧(&K)", true)?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::about(app, Some("バージョン情報(&A)"), Some(about))?,
         ],

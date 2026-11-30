@@ -282,3 +282,13 @@ export interface MenuEntry {
 }
 /** Shows a menu at the pointer; a choice comes back through `onMenu` as the menu bar's does. */
 export const showContextMenu = (entries: MenuEntry[]) => invoke<void>("show_context_menu", { entries });
+
+/** A menu bar item and its key, written as the menu writes it ("CmdOrCtrl+Shift+S"). */
+export interface Shortcut {
+  id: string;
+  keys: string;
+}
+/** The keys the window matches itself; none where the menu sees every key. */
+export const menuShortcuts = () => invoke<Shortcut[]>("menu_shortcuts");
+/** Does what choosing the item from the menu bar does, if it can be chosen now. */
+export const chooseMenuItem = (id: string) => invoke<void>("choose_menu_item", { id });
