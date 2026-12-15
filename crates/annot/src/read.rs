@@ -100,7 +100,7 @@ fn rect(o: &Object) -> [f64; 4] {
 
 fn quads(o: &Object) -> Vec<Quad> {
     numbers(o)
-        .chunks_exact(8)
+        .as_chunks::<8>().0.iter()
         .map(|c| Quad {
             points: [(c[0], c[1]), (c[2], c[3]), (c[4], c[5]), (c[6], c[7])],
         })

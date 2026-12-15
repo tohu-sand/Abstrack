@@ -6,17 +6,17 @@
 
 ## 軽量！高速！シンプル！
 
-Tauri と OS 標準の WebView2 で動作し、ブラウザエンジンを同梱していません。インストーラーは約 5.6 MB、インストール後のサイズは約 20 MB です。
+画面は [GPUI](https://github.com/zed-industries/gpui) で GPU に直接描画し、ブラウザエンジンを使いません。インストーラーは約 7 MB、インストール後のサイズは約 23 MB です。
 
 200ページ・コメント500件のPDFを開いたときの、Adobe Acrobat Pro 26.003との比較です。
 
 | | Abstrack | Acrobat |
 |---|---:|---:|
-| 起動から1ページ目の表示まで | 0.56 秒 | 1.23 秒 |
-| ページとコメント一覧の表示まで | 1.3 秒 | 5.6 秒 |
-| 起動12秒後のメモリ使用量 | 123 MB | 352 MB |
+| 起動から1ページ目の表示まで | 0.31 秒 | 1.23 秒 |
+| ページとコメント一覧の表示まで | 0.95 秒 | 5.6 秒 |
+| 起動12秒後のメモリ使用量 | 63 MB | 352 MB |
 
-Windows 11、Core i7-10700F、メモリ 32 GB、FHD ディスプレイでの計測値です。メモリ使用量は、WebView2 を含む各プロセスが他と共有していない物理メモリの合計です。
+Windows 11、Core i7-10700F、メモリ 32 GB、FHD ディスプレイでの計測値です。メモリ使用量は、各プロセスが他と共有していない物理メモリの合計です。
 
 ## インストール
 
@@ -25,9 +25,7 @@ Windows 11、Core i7-10700F、メモリ 32 GB、FHD ディスプレイでの計�
 ソースからビルドすることもできます。前提条件は「開発」の節にあります。
 
 ```
-npm install
-npm run fetch-pdfium
-npm run tauri build
+cargo xtask dist
 ```
 
 `target/release/bundle/nsis/` にインストーラーが生成されます。
@@ -71,27 +69,26 @@ Ctrl+Z で元に戻せます。コメントを選択して Enter で編集、Del
 | `crates/textmodel` | 行・段・読み順の組み立てとテキスト選択 |
 | `crates/render` | PDFium による描画と文字位置の取得 |
 | `crates/annot-dump` | コメントを一覧表示する開発用コマンド |
-| `src-tauri` | アプリ本体（Tauri 2） |
-| `src` | フロントエンド（Svelte 5 + TypeScript） |
+| `app` | アプリ本体（GPUI） |
+| `installer` | Windows 用インストーラーの NSIS スクリプト |
+| `xtask` | PDFium の取得とインストーラーのビルドを行うコマンド |
 
 ## 開発
 
-前提条件: Rust 1.89 以上、Node.js、[Tauri 2 の前提条件](https://tauri.app/start/prerequisites/)
+前提条件: rustup と、Visual Studio の C++ ビルドツール。Rust のバージョンは `rust-toolchain.toml` で固定しています。
 
 ```
-npm install
-npm run fetch-pdfium
-npm run tauri dev
+cargo xtask fetch-pdfium
+cargo run -p abstrack
 ```
 
-`npm run fetch-pdfium` は [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) のビルド済み PDFium を `vendor/pdfium/` にダウンロードし、SHA-256 を検証します。
+`cargo xtask fetch-pdfium` は [bblanchon/pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) のビルド済み PDFium を `vendor/pdfium/` にダウンロードし、SHA-256 を検証します。`cargo xtask dist` は同じ方法で NSIS も取得します。
 
 テストとリント:
 
 ```
 cargo test --workspace
 cargo clippy --workspace --all-targets
-npm run check
 ```
 
 PDFium が未取得の場合、PDFium を使うテストはスキップされます。qpdf による構造検査も、`C:\Program Files\qpdf 12.4.2\bin\qpdf.exe` が無ければスキップします。
@@ -100,7 +97,7 @@ PDFium が未取得の場合、PDFium を使うテストはスキップされま
 
 ## 制限事項
 
-- 動作確認は Windows 11（x64）のみ。macOS 用のビルド設定はあるが、実機では未確認です
+- 対応しているのは Windows 11（x64）のみです
 - インストーラーは未署名です
 - 暗号化されたPDF、電子署名付きのPDF、相互参照が壊れたPDFは閲覧専用です
 - 同じPDFを Acrobat と同時に開き、両方から保存することは避けてください。外部で書き換えられた場合は通知し、上書きはしません。

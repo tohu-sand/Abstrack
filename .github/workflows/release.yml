@@ -15,34 +15,26 @@ jobs:
   windows:
     runs-on: windows-2025
     timeout-minutes: 60
-    env:
-      # The compiler the local release builds were tested with.
-      RUSTUP_TOOLCHAIN: 1.97.1
     steps:
       # Actions are pinned to commits so that a moved tag cannot change what runs here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-
-      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+      # The compiler is the one rust-toolchain.toml names.
+      - run: rustup toolchain install
 
       # The installer is named after this version, and a release under a
       # different tag would point at the wrong file.
       - name: Check the version
         run: |
-          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          $version = (cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json).packages.Where({ $_.name -eq "abstrack" }).version
           if ("v$version" -ne $env:GITHUB_REF_NAME) {
-            throw "tag $env:GITHUB_REF_NAME does not match version $version in src-tauri/tauri.conf.json"
+            throw "tag $env:GITHUB_REF_NAME does not match version $version in app/Cargo.toml"
           }
           "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append
 
-      - run: npm ci
-      - run: npm run fetch-pdfium
-      - run: npm run tauri build
+      - run: cargo xtask dist
 
       - name: Create the draft release
         env:

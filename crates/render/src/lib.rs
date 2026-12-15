@@ -77,11 +77,11 @@ impl PageGeometry {
     }
 }
 
-/// An RGBA bitmap, rows top to bottom.
+/// A BGRA bitmap, rows top to bottom.
 pub struct Bitmap {
     pub width: u32,
     pub height: u32,
-    pub rgba: Vec<u8>,
+    pub bgra: Vec<u8>,
 }
 
 /// One character as PDFium reports it, in user-space points.
@@ -110,18 +110,17 @@ fn drawing(width: i32, height: i32) -> PdfRenderConfig {
         .set_fixed_size(width, height)
         .render_annotations(true)
         .render_form_data(true)
-        .set_reverse_byte_order(true)
         .clear_before_rendering(false)
 }
 
-/// PDFium draws into the white RGBA buffer that will be handed to the caller.
+/// PDFium draws into the white BGRA buffer that will be handed to the caller.
 fn draw(page: &PdfPage<'_>, width: i32, height: i32, config: &PdfRenderConfig) -> Result<Vec<u8>, RenderError> {
     let len = width.checked_mul(4).and_then(|stride| stride.checked_mul(height))
         .filter(|&len| len > 0).ok_or_else(|| RenderError::Page("invalid bitmap size".into()))?;
-    let mut rgba = vec![0; len as usize];
-    whiten(&mut rgba);
-    draw_over(page, width, height, config, &mut rgba)?;
-    Ok(rgba)
+    let mut bgra = vec![0; len as usize];
+    whiten(&mut bgra);
+    draw_over(page, width, height, config, &mut bgra)?;
+    Ok(bgra)
 }
 
 /// Bitmap bytes below which one thread makes a bitmap white as fast as several.
@@ -129,25 +128,28 @@ const SPLIT: usize = 8 * 1024 * 1024;
 
 /// Makes a bitmap white. Fresh memory is first touched here, which takes
 /// longer than writing to it; a large bitmap is shared out between threads.
-fn whiten(rgba: &mut [u8]) {
-    if rgba.len() < SPLIT {
-        return rgba.fill(255);
+fn whiten(bgra: &mut [u8]) {
+    if bgra.len() < SPLIT {
+        return bgra.fill(255);
     }
-    let part = rgba.len().div_ceil(4);
+    let part = bgra.len().div_ceil(4);
     std::thread::scope(|scope| {
-        for chunk in rgba.chunks_mut(part) {
+        let mut chunks = bgra.chunks_mut(part);
+        let last = chunks.next_back().unwrap();
+        for chunk in chunks {
             scope.spawn(move || chunk.fill(255));
         }
+        last.fill(255);
     });
 }
 
-/// PDFium draws over what `rgba` holds: `width` x `height` pixels, no more and no less.
-fn draw_over(page: &PdfPage<'_>, width: i32, height: i32, config: &PdfRenderConfig, rgba: &mut [u8]) -> Result<(), RenderError> {
+/// PDFium draws over what `bgra` holds: `width` x `height` pixels, no more and no less.
+fn draw_over(page: &PdfPage<'_>, width: i32, height: i32, config: &PdfRenderConfig, bgra: &mut [u8]) -> Result<(), RenderError> {
     let len = width.checked_mul(4).and_then(|stride| stride.checked_mul(height)).filter(|&len| len > 0);
-    if len.map(|len| len as usize) != Some(rgba.len()) {
+    if len.map(|len| len as usize) != Some(bgra.len()) {
         return Err(RenderError::Page("invalid bitmap size".into()));
     }
-    let mut bitmap = PdfBitmap::from_bytes(width, height, PdfBitmapFormat::BGRA, rgba)
+    let mut bitmap = PdfBitmap::from_bytes(width, height, PdfBitmapFormat::BGRA, bgra)
         .map_err(|e| RenderError::Page(e.to_string()))?;
     page.render_into_bitmap_with_config(&mut bitmap, config).map_err(|e| RenderError::Page(e.to_string()))
 }
@@ -220,20 +222,20 @@ impl Document<'_> {
         hide_notes(&page, leave_out)?;
         let w = i32::try_from(width).map_err(|_| RenderError::Page("bitmap too wide".into()))?;
         let h = i32::try_from(height).map_err(|_| RenderError::Page("bitmap too tall".into()))?;
-        let rgba = draw(&page, w, h, &drawing(w, h))?;
-        Ok(Bitmap { width, height, rgba })
+        let bgra = draw(&page, w, h, &drawing(w, h))?;
+        Ok(Bitmap { width, height, bgra })
     }
 
-    /// As `render`, into `rgba`: memory of the caller's, such as a buffer
-    /// shared with another process, that needs no copy afterwards. `rgba` must
+    /// As `render`, into `bgra`: memory of the caller's, such as a buffer
+    /// shared with another process, that needs no copy afterwards. `bgra` must
     /// hold exactly `width` x `height` x 4 bytes; any other length is an error.
-    pub fn render_into(&self, index: usize, width: u32, height: u32, leave_out: &[usize], rgba: &mut [u8]) -> Result<(), RenderError> {
+    pub fn render_into(&self, index: usize, width: u32, height: u32, leave_out: &[usize], bgra: &mut [u8]) -> Result<(), RenderError> {
         let page = self.page(index)?;
         hide_notes(&page, leave_out)?;
         let w = i32::try_from(width).map_err(|_| RenderError::Page("bitmap too wide".into()))?;
         let h = i32::try_from(height).map_err(|_| RenderError::Page("bitmap too tall".into()))?;
-        whiten(rgba);
-        draw_over(&page, w, h, &drawing(w, h), rgba)
+        whiten(bgra);
+        draw_over(&page, w, h, &drawing(w, h), bgra)
     }
 
     /// Renders the part `[x, y, x + w, y + h)` of the page drawn at `width` x
@@ -264,14 +266,14 @@ impl Document<'_> {
         hide_notes(&page, leave_out)?;
         let drawn = draw(&page, fits(dw)?, fits(dh)?, &config)?;
         if (dw, dh) == (w, h) {
-            return Ok(Bitmap { width: w, height: h, rgba: drawn });
+            return Ok(Bitmap { width: w, height: h, bgra: drawn });
         }
-        let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+        let mut bgra = Vec::with_capacity((w * h * 4) as usize);
         for row in 0..h {
             let at = (((y - top + row) * dw + (x - left)) * 4) as usize;
-            rgba.extend_from_slice(&drawn[at..at + (w * 4) as usize]);
+            bgra.extend_from_slice(&drawn[at..at + (w * 4) as usize]);
         }
-        Ok(Bitmap { width: w, height: h, rgba })
+        Ok(Bitmap { width: w, height: h, bgra })
     }
 
     pub fn chars(&self, index: usize) -> Result<Vec<CharBox>, RenderError> {

@@ -33,6 +33,22 @@ fn text(m: &TextModel, a: usize, b: usize) -> String {
 }
 
 #[test]
+fn caret_matches_a_scan_of_every_centre() {
+    let m = page().model();
+    for x in (-30..640).step_by(7) {
+        for y in (-20..870).step_by(9) {
+            let (x, y) = (x as f32, y as f32);
+            let (i, _) = m.chars.iter().enumerate().map(|(i, c)| {
+                let (cx, cy) = c.display.center();
+                (i, (cx - x).powi(2) + (cy - y).powi(2))
+            }).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+            let expected = i + usize::from(x > m.chars[i].display.center().0);
+            assert_eq!(m.caret_at(x, y), Some(expected), "{x}, {y}");
+        }
+    }
+}
+
+#[test]
 fn caret_snaps_to_the_nearest_character() {
     let m = page().model();
     // Halfway between the first two lines of the left column, over the 3rd character.

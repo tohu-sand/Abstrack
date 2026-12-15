@@ -1,5 +1,5 @@
 //! Renders and reads the synthetic fixture through the vendored PDFium.
-//! Run `npm run fetch-pdfium` first; without the library the test only reports that.
+//! Run `cargo xtask fetch-pdfium` first; without the library the test only reports that.
 
 use render::{ChainedBytes, Engine};
 use std::path::PathBuf;
@@ -41,14 +41,14 @@ fn fixture_pages_render_and_report_characters() {
     assert!((w - 595.28).abs() < 0.1 && (h - 841.89).abs() < 0.1, "A4 expected, got {w} x {h}");
 
     let bitmap = doc.render(0, 300, 424, &[]).unwrap();
-    assert_eq!(bitmap.rgba.len(), 300 * 424 * 4);
-    let dark = bitmap.rgba.chunks_exact(4).filter(|p| p[0] < 128).count();
+    assert_eq!(bitmap.bgra.len(), 300 * 424 * 4);
+    let dark = bitmap.bgra.as_chunks::<4>().0.iter().filter(|p| p[0] < 128).count();
     assert!(dark > 500, "page 1 should have visible text, found {dark} dark pixels");
 
     // Memory of the caller's gets the same picture, whatever it held before.
-    let mut own = vec![7; bitmap.rgba.len()];
+    let mut own = vec![7; bitmap.bgra.len()];
     doc.render_into(0, 300, 424, &[], &mut own).unwrap();
-    assert!(own == bitmap.rgba, "drawn in place");
+    assert!(own == bitmap.bgra, "drawn in place");
     assert!(doc.render_into(0, 300, 424, &[], &mut own[4..]).is_err(), "a buffer of another size");
 
     let chars = doc.chars(0).unwrap();
@@ -73,8 +73,8 @@ fn region_matches_whole(doc: &render::Document<'_>) {
             assert_eq!((part.width, part.height), (w, h));
             for row in 0..h {
                 let from = (((y + row) * width + x) * 4) as usize;
-                let expected = &whole.rgba[from..from + (w * 4) as usize];
-                let got = &part.rgba[(row * w * 4) as usize..((row + 1) * w * 4) as usize];
+                let expected = &whole.bgra[from..from + (w * 4) as usize];
+                let got = &part.bgra[(row * w * 4) as usize..((row + 1) * w * 4) as usize];
                 assert!(got == expected, "row {row} of region {region:?} at {width}x{height}");
             }
         }
@@ -117,11 +117,11 @@ fn notes_left_out_are_not_drawn(engine: &Engine) {
     let doc = engine.open(ChainedBytes::new(vec![Arc::new(page_with_notes())])).expect("open");
     // Centres of the three boxes at 1 px per point: note, square, note.
     let dark = |bitmap: &render::Bitmap| -> Vec<bool> {
-        [20usize, 50, 80].iter().map(|&x| bitmap.rgba[(20 * 100 + x) * 4] < 128).collect()
+        [20usize, 50, 80].iter().map(|&x| bitmap.bgra[(20 * 100 + x) * 4] < 128).collect()
     };
     assert_eq!(dark(&doc.render(0, 100, 100, &[]).unwrap()), [true, true, true]);
     // Position 2 holds the square, which is drawn all the same; 9 holds nothing.
     assert_eq!(dark(&doc.render(0, 100, 100, &[1, 2, 9]).unwrap()), [false, true, true]);
     let part = doc.render_region(0, (100, 100), [60, 0, 40, 40], &[3]).unwrap();
-    assert!(part.rgba[(20 * 40 + 20) * 4] >= 128, "the second note is left out of a region too");
+    assert!(part.bgra[(20 * 40 + 20) * 4] >= 128, "the second note is left out of a region too");
 }

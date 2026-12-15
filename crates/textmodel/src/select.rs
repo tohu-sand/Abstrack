@@ -46,15 +46,26 @@ impl TextModel {
     /// after it depending on which half of the character the point is in.
     pub fn caret_at(&self, x: f32, y: f32) -> Option<usize> {
         let (dx, dy) = self.frame.to_display(x, y);
-        let (best, _) = self
-            .chars
-            .iter()
-            .enumerate()
-            .map(|(i, c)| {
-                let (cx, cy) = c.display.center();
-                (i, (cx - dx).powi(2) + (cy - dy).powi(2))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        // A line's box bounds the distance to every centre in it from below.
+        // Start near the pointer, but break ties in reading order across lines.
+        let distance = |line: &crate::Line| line.display.distance_squared_to(dx, dy);
+        let nearest = self.lines.iter().map(|line| (line, distance(line)))
+            .min_by(|a, b| a.1.total_cmp(&b.1))?.0;
+        let mut best = nearest.chars.start;
+        let mut limit = f32::INFINITY;
+        for line in std::iter::once(nearest).chain(self.lines.iter().filter(|line| line.chars.start != nearest.chars.start)) {
+            if distance(line) > limit {
+                continue;
+            }
+            for i in line.chars.clone() {
+                let (cx, cy) = self.chars[i].display.center();
+                let d = (cx - dx).powi(2) + (cy - dy).powi(2);
+                if d < limit || (d == limit && i < best) {
+                    limit = d;
+                    best = i;
+                }
+            }
+        }
         let c = &self.chars[best];
         Some(if dx > c.display.center().0 { best + 1 } else { best })
     }

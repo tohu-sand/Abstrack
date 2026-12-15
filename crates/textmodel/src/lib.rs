@@ -146,8 +146,9 @@ impl TextModel {
         let groups = layout::order(&segments, body, margins);
 
         let mut chars = Vec::with_capacity(glyphs.len());
-        let mut lines = Vec::new();
-        let mut blocks = Vec::new();
+        let mut lines = Vec::with_capacity(groups.iter().map(|g| g.lines.len()).sum());
+        let mut blocks = Vec::with_capacity(groups.len());
+        let mut members = Vec::new();
         for group in groups {
             let first_line = lines.len();
             let mut block_rect: Option<Rect> = None;
@@ -157,12 +158,12 @@ impl TextModel {
                     let (ra, rb) = (&glyphs[a].display, &glyphs[b].display);
                     ra.x0.total_cmp(&rb.x0).then(rb.y1.total_cmp(&ra.y1))
                 };
-                let mut members: Vec<usize> = line
-                    .segments
-                    .iter()
-                    .filter(|&&s| !stacked(s))
-                    .flat_map(|&s| segments[s].glyphs.clone())
-                    .collect();
+                members.clear();
+                for &s in &line.segments {
+                    if !stacked(s) {
+                        members.extend(segments[s].glyphs.clone());
+                    }
+                }
                 members.sort_by(by_position);
                 // A part stacked on another (a denominator under its
                 // numerator) follows the last character of that part.
@@ -187,7 +188,7 @@ impl TextModel {
                 }
                 let start = chars.len();
                 let mut line_rect = glyphs[members[0]].display;
-                for g in members {
+                for &g in &members {
                     let g = &glyphs[g];
                     line_rect = line_rect.union(&g.display);
                     chars.push(Char {

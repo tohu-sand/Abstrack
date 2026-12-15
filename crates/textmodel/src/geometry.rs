@@ -57,9 +57,13 @@ impl Rect {
 
     /// Distance from a point to the rectangle (0 inside).
     pub fn distance_to(&self, x: f32, y: f32) -> f32 {
+        self.distance_squared_to(x, y).sqrt()
+    }
+
+    pub(crate) fn distance_squared_to(&self, x: f32, y: f32) -> f32 {
         let dx = (self.x0 - x).max(0.0).max(x - self.x1);
         let dy = (self.y0 - y).max(0.0).max(y - self.y1);
-        (dx * dx + dy * dy).sqrt()
+        dx * dx + dy * dy
     }
 }
 

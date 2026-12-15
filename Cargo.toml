@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "src-tauri"]
+members = ["crates/*", "app", "xtask"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.100"
 license = "MIT"
 
 [workspace.dependencies]
@@ -18,3 +18,9 @@ codegen-units = 1
 lto = true
 opt-level = 3
 strip = true
+
+[profile.release.package.gpui]
+opt-level = "s"
+
+[profile.release.package.gpui_platform_windows]
+opt-level = "s"

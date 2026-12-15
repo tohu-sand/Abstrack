@@ -1,0 +1,30 @@
+[package]
+name = "abstrack"
+version = "0.1.2"
+description = "PDF reader for reviewing and revising manuscripts"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+gpui = "=0.3.0"
+gpui_platform = "=0.3.0"
+serde.workspace = true
+serde_json.workspace = true
+pdf_io = { path = "../crates/pdf_io" }
+annot = { path = "../crates/annot" }
+render = { path = "../crates/render" }
+textmodel = { path = "../crates/textmodel" }
+flate2 = { version = "=1.1.11", features = ["zlib-rs"] }
+futures = "0.3"
+image = { version = "0.25", default-features = false }
+raw-window-handle = "0.6"
+rfd = { version = "=0.17.2", default-features = false, features = ["common-controls-v6"] }
+unicode-normalization = "0.1"
+unicode-segmentation = "1"
+
+[build-dependencies]
+embed-resource = "3"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Storage_FileSystem", "Win32_System_LibraryLoader", "Win32_System_ProcessStatus", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
