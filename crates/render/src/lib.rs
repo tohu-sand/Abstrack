@@ -105,9 +105,11 @@ pub struct CharBox {
 /// at whole pixels, so that a region drawn with an offset has exactly the
 /// pixels of the whole page there. Without a form in the file the form layer
 /// draws nothing; with one, fields show over their widgets as the file has them.
+/// `PdfRenderConfig` asks for RGBA unless told not to reverse PDFium's BGRA.
 fn drawing(width: i32, height: i32) -> PdfRenderConfig {
     PdfRenderConfig::new()
         .set_fixed_size(width, height)
+        .set_reverse_byte_order(false)
         .render_annotations(true)
         .render_form_data(true)
         .clear_before_rendering(false)

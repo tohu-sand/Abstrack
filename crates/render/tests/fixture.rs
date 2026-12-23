@@ -83,9 +83,9 @@ fn region_matches_whole(doc: &render::Document<'_>) {
 }
 
 /// A 100 pt square page whose /Annots holds a null, a note, a square and a
-/// second note, each drawn from its appearance as a black box 20 pt wide.
+/// second note, each drawn from its appearance as a red box 20 pt wide.
 fn page_with_notes() -> Vec<u8> {
-    let content = "0 0 0 rg 0 0 20 20 re f";
+    let content = "1 0 0 rg 0 0 20 20 re f";
     let annot = |subtype: &str, x: u32| {
         format!("<< /Type /Annot /Subtype /{subtype} /Rect [{x} 70 {} 90] /F 4 /AP << /N 4 0 R >> >>", x + 20)
     };
@@ -116,12 +116,12 @@ fn page_with_notes() -> Vec<u8> {
 fn notes_left_out_are_not_drawn(engine: &Engine) {
     let doc = engine.open(ChainedBytes::new(vec![Arc::new(page_with_notes())])).expect("open");
     // Centres of the three boxes at 1 px per point: note, square, note.
-    let dark = |bitmap: &render::Bitmap| -> Vec<bool> {
-        [20usize, 50, 80].iter().map(|&x| bitmap.bgra[(20 * 100 + x) * 4] < 128).collect()
-    };
-    assert_eq!(dark(&doc.render(0, 100, 100, &[]).unwrap()), [true, true, true]);
+    const RED: [u8; 4] = [0, 0, 255, 255];
+    const WHITE: [u8; 4] = [255; 4];
+    let boxes = |bitmap: &render::Bitmap| [20usize, 50, 80].map(|x| bitmap.bgra.as_chunks::<4>().0[20 * 100 + x]);
+    assert_eq!(boxes(&doc.render(0, 100, 100, &[]).unwrap()), [RED, RED, RED]);
     // Position 2 holds the square, which is drawn all the same; 9 holds nothing.
-    assert_eq!(dark(&doc.render(0, 100, 100, &[1, 2, 9]).unwrap()), [false, true, true]);
+    assert_eq!(boxes(&doc.render(0, 100, 100, &[1, 2, 9]).unwrap()), [WHITE, RED, RED]);
     let part = doc.render_region(0, (100, 100), [60, 0, 40, 40], &[3]).unwrap();
-    assert!(part.bgra[(20 * 40 + 20) * 4] >= 128, "the second note is left out of a region too");
+    assert_eq!(part.bgra.as_chunks::<4>().0[20 * 40 + 20], WHITE, "the second note is left out of a region too");
 }
